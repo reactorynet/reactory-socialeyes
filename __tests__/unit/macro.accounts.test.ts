@@ -501,6 +501,34 @@ describe('Account macro credential redaction', () => {
     expect(redacted.scope).toBe('[REDACTED]');
   });
 
+  it('scrubs a credential duplicated into a non-sensitive parameter', () => {
+    const redacted = redactSecrets({
+      platform: 'x',
+      accessToken: secrets.accessToken,
+      name: secrets.accessToken,
+      note: `token is ${secrets.accessToken}`,
+      nested: { label: secrets.accessToken },
+    });
+
+    expect(JSON.stringify(redacted)).not.toContain(secrets.accessToken);
+    expect(redacted.platform).toBe('x');
+    expect(redacted.accessToken).toBe('[REDACTED]');
+    expect(redacted.name).toBe('[REDACTED]');
+    expect(redacted.note).toBe('token is [REDACTED]');
+    expect(redacted.nested.label).toBe('[REDACTED]');
+  });
+
+  it('does not echo a credential copied into another parameter on a validation error', async () => {
+    const result = await LookupAccount(
+      { platform: '', username: 'jane', accessToken: secrets.accessToken, name: secrets.accessToken } as any,
+      mockState,
+    );
+
+    expect(result.success).toBe(false);
+    expectNoSecrets(result);
+    expect((result.params as Record<string, any>).name).toBe('[REDACTED]');
+  });
+
   it('scrubs literal secrets out of free text', () => {
     expect(scrubSecretValues(`bad token ${secrets.accessToken}`, [secrets.accessToken])).toBe(
       'bad token [REDACTED]',

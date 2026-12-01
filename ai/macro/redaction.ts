@@ -178,12 +178,16 @@ export function sanitize(value: unknown, scrubber: SecretScrubber, ancestors: We
 /**
  * Returns a redacted deep copy of `value`, safe to place in a tool result.
  *
- * Key-based masking only — no value scrubbing. Use this for the echoed `props`,
- * where every credential is an identifiable field; use `safePayload` when the
- * payload might carry a credential echoed into an ordinary field.
+ * Credential keys are masked, and the credential values found in `value` itself
+ * are scrubbed out of every other string. Key masking alone is not enough for
+ * the echoed `props`: a caller can put the same token in an ordinary field
+ * (`name`, a free-text note), and it would reach the model and the persisted
+ * conversation unchanged. Use `safePayload` when the secrets live in a
+ * different object from the one being returned.
  */
 export function redactSecrets<T>(value: T): T {
-  return sanitize(value, PASSTHROUGH_SCRUBBER, new WeakSet<object>()) as T;
+  const scrubber = scrubberFor(secretValuesFrom(value));
+  return sanitize(value, scrubber, new WeakSet<object>()) as T;
 }
 
 /**
