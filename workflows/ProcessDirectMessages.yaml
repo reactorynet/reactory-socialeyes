@@ -144,29 +144,460 @@ steps:
     enabled: true
     continueOnError: false
     timeout: null
-    inputs: >-
-      {"condition":null,"thenSteps":[{"id":"fetchInbox","name":"Fetch Inbox
-      Messages","type":"custom","config":{"service":"socialeyes.MessagingService@1.0.0","method":"getInbox","params":{"userId":"${workflow.userId}","paging":{"page":1,"pageSize":50}}}},{"id":"processMessages","name":"Process
-      Each
-      Message","type":"forEach","dependsOn":"fetchInbox","config":{"items":"${step.fetchInbox.items}","itemVariable":"message","indexVariable":"messageIndex","maxConcurrency":5,"steps":[{"id":"loadContext","name":"Load
-      Conversation
-      Context","type":"custom","config":{"service":"socialeyes.MessagingService@1.0.0","method":"getConversation","params":{"conversationId":"${message.conversationId}","paging":{"page":1,"pageSize":10}}}},{"id":"routeMessage","name":"Route
-      Message by Processing
-      Mode","type":"conditional","dependsOn":"loadContext","config":{"condition":"${input.processingMode} ===
-      'auto'","thenSteps":[{"id":"checkEscalation","name":"Check Escalation
-      Keywords","type":"conditional","config":{"condition":"${input.responseGuidelines.escalationKeywords} !==
-      undefined","thenSteps":[{"id":"logAutoReply","name":"Log Auto-Reply
-      Candidate","type":"log","config":{"message":"Auto-processing message ${message.sourceId} from
-      ${message.from.username}","level":"info"}}],"elseSteps":[{"id":"logNoGuidelines","name":"Log No
-      Guidelines","type":"log","config":{"message":"No response guidelines configured, skipping auto-reply for
-      ${message.sourceId}","level":"warn"}}]}}],"elseSteps":[{"id":"logForReview","name":"Log Message for Human
-      Review","type":"log","config":{"message":"Message ${message.sourceId} from ${message.from.username} queued for
-      human review (mode:
-      ${input.processingMode})","level":"info","data":{"messageId":"${message.id}","content":"${message.content}","from":"${message.from.username}","mode":"${input.processingMode}"}}}]}},{"id":"markRead","name":"Mark
-      Message as
-      Read","type":"custom","dependsOn":"routeMessage","continueOnError":true,"config":{"service":"socialeyes.MessagingService@1.0.0","method":"markAsRead","params":{"messageId":"${message.id}"}}}]}}],"elseSteps":[{"id":"logNoMessages","name":"Log
-      No New Messages","type":"log","config":{"message":"No new messages found for account
-      ${input.accountId}","level":"info"}}],"enabled":true,"continueOnError":false,"timeout":null,"inputs":null,"outputs":null}
+    config:
+      condition: "steps.syncMessages.result.newMessages > 0"
+      thenSteps:
+        - id: fetchInbox
+          type: service_invoke
+          name: Fetch Inbox Messages
+          config:
+            service: socialeyes.MessagingService@1.0.0
+            method: getInbox
+            params:
+              userId: "${workflow.userId}"
+              paging:
+                page: 1
+                pageSize: 50
+          designer:
+            position:
+              x: 560
+              'y': 540
+            size:
+              width: 200
+              height: 100
+            ports:
+              inputs:
+                - name: previous
+                  label: previous
+                  position:
+                    x: 100
+                    'y': 0
+                  dataType: any
+                - name: params
+                  label: params
+                  position:
+                    x: 0
+                    'y': 50
+                  dataType: any
+                - name: context
+                  label: context
+                  position:
+                    x: 0
+                    'y': 70
+                  dataType: object
+              outputs:
+                - name: next
+                  label: next
+                  position:
+                    x: 100
+                    'y': 100
+                  dataType: any
+                - name: result
+                  label: result
+                  position:
+                    x: 200
+                    'y': 50
+                  dataType: any
+                - name: error
+                  label: error
+                  position:
+                    x: 200
+                    'y': 70
+                  dataType: error
+        - id: processMessages
+          type: for_each
+          name: Process Each Message
+          dependsOn: fetchInbox
+          config:
+            items: "${steps.fetchInbox.result.items}"
+            itemVariable: message
+            indexVariable: messageIndex
+            maxConcurrency: 5
+            steps:
+              - id: loadContext
+                type: service_invoke
+                name: Load Conversation Context
+                config:
+                  service: socialeyes.MessagingService@1.0.0
+                  method: getConversation
+                  params:
+                    conversationId: "${variables.message.conversationId}"
+                    paging:
+                      page: 1
+                      pageSize: 10
+                designer:
+                  position:
+                    x: 100
+                    'y': 850
+                  size:
+                    width: 200
+                    height: 100
+                  ports:
+                    inputs:
+                      - name: previous
+                        label: previous
+                        position:
+                          x: 100
+                          'y': 0
+                        dataType: any
+                      - name: params
+                        label: params
+                        position:
+                          x: 0
+                          'y': 50
+                        dataType: any
+                      - name: context
+                        label: context
+                        position:
+                          x: 0
+                          'y': 70
+                        dataType: object
+                    outputs:
+                      - name: next
+                        label: next
+                        position:
+                          x: 100
+                          'y': 100
+                        dataType: any
+                      - name: result
+                        label: result
+                        position:
+                          x: 200
+                          'y': 50
+                        dataType: any
+                      - name: error
+                        label: error
+                        position:
+                          x: 200
+                          'y': 70
+                        dataType: error
+              - id: routeMessage
+                type: condition
+                name: Route Message by Processing Mode
+                dependsOn: loadContext
+                config:
+                  condition: "input.processingMode === 'auto'"
+                  thenSteps:
+                    - id: checkEscalation
+                      type: condition
+                      name: Check Escalation Keywords
+                      config:
+                        condition: "input.responseGuidelines?.escalationKeywords !== undefined"
+                        thenSteps:
+                          - id: logAutoReply
+                            type: log
+                            name: Log Auto-Reply Candidate
+                            config:
+                              message: "Auto-processing message ${variables.message.sourceId} from ${variables.message.from.username}"
+                              level: info
+                            designer:
+                              position:
+                                x: 100
+                                'y': 1300
+                              size:
+                                width: 200
+                                height: 100
+                              ports:
+                                inputs:
+                                  - name: previous
+                                    label: previous
+                                    position:
+                                      x: 100
+                                      'y': 0
+                                    dataType: any
+                                  - name: data
+                                    label: data
+                                    position:
+                                      x: 0
+                                      'y': 50
+                                    dataType: any
+                                outputs:
+                                  - name: next
+                                    label: next
+                                    position:
+                                      x: 100
+                                      'y': 100
+                                    dataType: any
+                        elseSteps:
+                          - id: logNoGuidelines
+                            type: log
+                            name: Log No Guidelines
+                            config:
+                              message: "No response guidelines configured, skipping auto-reply for ${variables.message.sourceId}"
+                              level: warn
+                            designer:
+                              position:
+                                x: 100
+                                'y': 1450
+                              size:
+                                width: 200
+                                height: 100
+                              ports:
+                                inputs:
+                                  - name: previous
+                                    label: previous
+                                    position:
+                                      x: 100
+                                      'y': 0
+                                    dataType: any
+                                  - name: data
+                                    label: data
+                                    position:
+                                      x: 0
+                                      'y': 50
+                                    dataType: any
+                                outputs:
+                                  - name: next
+                                    label: next
+                                    position:
+                                      x: 100
+                                      'y': 100
+                                    dataType: any
+                      designer:
+                        position:
+                          x: 100
+                          'y': 1150
+                        size:
+                          width: 200
+                          height: 100
+                        ports:
+                          inputs:
+                            - name: previous
+                              label: previous
+                              position:
+                                x: 100
+                                'y': 0
+                              dataType: any
+                            - name: input
+                              label: input
+                              position:
+                                x: 0
+                                'y': 50
+                              dataType: any
+                          outputs:
+                            - name: 'true'
+                              label: 'true'
+                              position:
+                                x: 100
+                                'y': 100
+                              dataType: any
+                            - name: 'false'
+                              label: 'false'
+                              position:
+                                x: 100
+                                'y': 100
+                              dataType: any
+                  elseSteps:
+                    - id: logForReview
+                      type: log
+                      name: Log Message for Human Review
+                      config:
+                        message: "Message ${variables.message.sourceId} from ${variables.message.from.username} queued for human review (mode: ${input.processingMode})"
+                        level: info
+                        data:
+                          messageId: "${variables.message.id}"
+                          content: "${variables.message.content}"
+                          from: "${variables.message.from.username}"
+                          mode: "${input.processingMode}"
+                      designer:
+                        position:
+                          x: 100
+                          'y': 1300
+                        size:
+                          width: 200
+                          height: 100
+                        ports:
+                          inputs:
+                            - name: previous
+                              label: previous
+                              position:
+                                x: 100
+                                'y': 0
+                              dataType: any
+                            - name: data
+                              label: data
+                              position:
+                                x: 0
+                                'y': 50
+                              dataType: any
+                          outputs:
+                            - name: next
+                              label: next
+                              position:
+                                x: 100
+                                'y': 100
+                              dataType: any
+                designer:
+                  position:
+                    x: 100
+                    'y': 1000
+                  size:
+                    width: 200
+                    height: 100
+                  ports:
+                    inputs:
+                      - name: previous
+                        label: previous
+                        position:
+                          x: 100
+                          'y': 0
+                        dataType: any
+                      - name: input
+                        label: input
+                        position:
+                          x: 0
+                          'y': 50
+                        dataType: any
+                    outputs:
+                      - name: 'true'
+                        label: 'true'
+                        position:
+                          x: 100
+                          'y': 100
+                        dataType: any
+                      - name: 'false'
+                        label: 'false'
+                        position:
+                          x: 100
+                          'y': 100
+                        dataType: any
+              - id: markRead
+                type: service_invoke
+                name: Mark Message as Read
+                dependsOn: routeMessage
+                continueOnError: true
+                config:
+                  service: socialeyes.MessagingService@1.0.0
+                  method: markAsRead
+                  params:
+                    messageId: "${variables.message.id}"
+                designer:
+                  position:
+                    x: 100
+                    'y': 1450
+                  size:
+                    width: 200
+                    height: 100
+                  ports:
+                    inputs:
+                      - name: previous
+                        label: previous
+                        position:
+                          x: 100
+                          'y': 0
+                        dataType: any
+                      - name: params
+                        label: params
+                        position:
+                          x: 0
+                          'y': 50
+                        dataType: any
+                      - name: context
+                        label: context
+                        position:
+                          x: 0
+                          'y': 70
+                        dataType: object
+                    outputs:
+                      - name: next
+                        label: next
+                        position:
+                          x: 100
+                          'y': 100
+                        dataType: any
+                      - name: result
+                        label: result
+                        position:
+                          x: 200
+                          'y': 50
+                        dataType: any
+                      - name: error
+                        label: error
+                        position:
+                          x: 200
+                          'y': 70
+                        dataType: error
+          designer:
+            position:
+              x: -180
+              'y': 680
+            size:
+              width: 200
+              height: 100
+            ports:
+              inputs:
+                - name: previous
+                  label: previous
+                  position:
+                    x: 100
+                    'y': 0
+                  dataType: any
+                - name: items
+                  label: items
+                  position:
+                    x: 0
+                    'y': 50
+                  dataType: array
+              outputs:
+                - name: loop_body
+                  label: loop_body
+                  position:
+                    x: 100
+                    'y': 100
+                  dataType: any
+                - name: completed
+                  label: completed
+                  position:
+                    x: 100
+                    'y': 100
+                  dataType: any
+                - name: item
+                  label: item
+                  position:
+                    x: 200
+                    'y': 70
+                  dataType: any
+                - name: index
+                  label: index
+                  position:
+                    x: 200
+                    'y': 90
+                  dataType: number
+      elseSteps:
+        - id: logNoMessages
+          type: log
+          name: Log No New Messages
+          config:
+            message: "No new messages found for account ${input.accountId}"
+            level: info
+          designer:
+            position:
+              x: 420
+              'y': 760
+            size:
+              width: 200
+              height: 100
+            ports:
+              inputs:
+                - name: previous
+                  label: previous
+                  position:
+                    x: 100
+                    'y': 0
+                  dataType: any
+                - name: data
+                  label: data
+                  position:
+                    x: 0
+                    'y': 50
+                  dataType: any
+              outputs:
+                - name: next
+                  label: next
+                  position:
+                    x: 100
+                    'y': 100
+                  dataType: any
     designer:
       position:
         x: -60
@@ -201,483 +632,6 @@ steps:
               x: 100
               'y': 100
             dataType: any
-  - id: fetchInbox
-    type: service_invoke
-    name: Fetch Inbox Messages
-    enabled: true
-    continueOnError: false
-    timeout: null
-    inputs: >-
-      {"service":"socialeyes.MessagingService@1.0.0","method":"getInbox","params":{"userId":"${workflow.userId}","paging":{"page":1,"pageSize":50}},"enabled":true,"continueOnError":false}
-    designer:
-      position:
-        x: 560
-        'y': 540
-      size:
-        width: 200
-        height: 100
-      ports:
-        inputs:
-          - name: previous
-            label: previous
-            position:
-              x: 100
-              'y': 0
-            dataType: any
-          - name: params
-            label: params
-            position:
-              x: 0
-              'y': 50
-            dataType: any
-          - name: context
-            label: context
-            position:
-              x: 0
-              'y': 70
-            dataType: object
-        outputs:
-          - name: next
-            label: next
-            position:
-              x: 100
-              'y': 100
-            dataType: any
-          - name: result
-            label: result
-            position:
-              x: 200
-              'y': 50
-            dataType: any
-          - name: error
-            label: error
-            position:
-              x: 200
-              'y': 70
-            dataType: error
-  - id: processMessages
-    type: for_each
-    name: Process Each Message
-    enabled: true
-    continueOnError: false
-    timeout: null
-    inputs: >-
-      {"items":"${step.fetchInbox.items}","itemVariable":"message","indexVariable":"messageIndex","maxConcurrency":5,"steps":[{"id":"loadContext","name":"Load
-      Conversation
-      Context","type":"custom","config":{"service":"socialeyes.MessagingService@1.0.0","method":"getConversation","params":{"conversationId":"${message.conversationId}","paging":{"page":1,"pageSize":10}}}},{"id":"routeMessage","name":"Route
-      Message by Processing
-      Mode","type":"conditional","dependsOn":"loadContext","config":{"condition":"${input.processingMode} ===
-      'auto'","thenSteps":[{"id":"checkEscalation","name":"Check Escalation
-      Keywords","type":"conditional","config":{"condition":"${input.responseGuidelines.escalationKeywords} !==
-      undefined","thenSteps":[{"id":"logAutoReply","name":"Log Auto-Reply
-      Candidate","type":"log","config":{"message":"Auto-processing message ${message.sourceId} from
-      ${message.from.username}","level":"info"}}],"elseSteps":[{"id":"logNoGuidelines","name":"Log No
-      Guidelines","type":"log","config":{"message":"No response guidelines configured, skipping auto-reply for
-      ${message.sourceId}","level":"warn"}}]}}],"elseSteps":[{"id":"logForReview","name":"Log Message for Human
-      Review","type":"log","config":{"message":"Message ${message.sourceId} from ${message.from.username} queued for
-      human review (mode:
-      ${input.processingMode})","level":"info","data":{"messageId":"${message.id}","content":"${message.content}","from":"${message.from.username}","mode":"${input.processingMode}"}}}]}},{"id":"markRead","name":"Mark
-      Message as
-      Read","type":"custom","dependsOn":"routeMessage","continueOnError":true,"config":{"service":"socialeyes.MessagingService@1.0.0","method":"markAsRead","params":{"messageId":"${message.id}"}}}],"enabled":true,"continueOnError":false}
-    designer:
-      position:
-        x: -180
-        'y': 680
-      size:
-        width: 200
-        height: 100
-      ports:
-        inputs:
-          - name: previous
-            label: previous
-            position:
-              x: 100
-              'y': 0
-            dataType: any
-          - name: items
-            label: items
-            position:
-              x: 0
-              'y': 50
-            dataType: array
-        outputs:
-          - name: loop_body
-            label: loop_body
-            position:
-              x: 100
-              'y': 100
-            dataType: any
-          - name: completed
-            label: completed
-            position:
-              x: 100
-              'y': 100
-            dataType: any
-          - name: item
-            label: item
-            position:
-              x: 200
-              'y': 70
-            dataType: any
-          - name: index
-            label: index
-            position:
-              x: 200
-              'y': 90
-            dataType: number
-  - id: loadContext
-    type: service_invoke
-    name: Load Conversation Context
-    enabled: true
-    continueOnError: false
-    timeout: null
-    inputs: >-
-      {"service":"socialeyes.MessagingService@1.0.0","method":"getConversation","params":{"conversationId":"${message.conversationId}","paging":{"page":1,"pageSize":10}},"enabled":true,"continueOnError":false}
-    designer:
-      position:
-        x: 100
-        'y': 850
-      size:
-        width: 200
-        height: 100
-      ports:
-        inputs:
-          - name: previous
-            label: previous
-            position:
-              x: 100
-              'y': 0
-            dataType: any
-          - name: params
-            label: params
-            position:
-              x: 0
-              'y': 50
-            dataType: any
-          - name: context
-            label: context
-            position:
-              x: 0
-              'y': 70
-            dataType: object
-        outputs:
-          - name: next
-            label: next
-            position:
-              x: 100
-              'y': 100
-            dataType: any
-          - name: result
-            label: result
-            position:
-              x: 200
-              'y': 50
-            dataType: any
-          - name: error
-            label: error
-            position:
-              x: 200
-              'y': 70
-            dataType: error
-  - id: routeMessage
-    type: condition
-    name: Route Message by Processing Mode
-    enabled: true
-    continueOnError: false
-    timeout: null
-    inputs: >-
-      {"thenSteps":[{"id":"checkEscalation","name":"Check Escalation
-      Keywords","type":"conditional","config":{"condition":"${input.responseGuidelines.escalationKeywords} !==
-      undefined","thenSteps":[{"id":"logAutoReply","name":"Log Auto-Reply
-      Candidate","type":"log","config":{"message":"Auto-processing message ${message.sourceId} from
-      ${message.from.username}","level":"info"}}],"elseSteps":[{"id":"logNoGuidelines","name":"Log No
-      Guidelines","type":"log","config":{"message":"No response guidelines configured, skipping auto-reply for
-      ${message.sourceId}","level":"warn"}}]}}],"elseSteps":[{"id":"logForReview","name":"Log Message for Human
-      Review","type":"log","config":{"message":"Message ${message.sourceId} from ${message.from.username} queued for
-      human review (mode:
-      ${input.processingMode})","level":"info","data":{"messageId":"${message.id}","content":"${message.content}","from":"${message.from.username}","mode":"${input.processingMode}"}}}],"enabled":true,"continueOnError":false}
-    designer:
-      position:
-        x: 100
-        'y': 1000
-      size:
-        width: 200
-        height: 100
-      ports:
-        inputs:
-          - name: previous
-            label: previous
-            position:
-              x: 100
-              'y': 0
-            dataType: any
-          - name: input
-            label: input
-            position:
-              x: 0
-              'y': 50
-            dataType: any
-        outputs:
-          - name: 'true'
-            label: 'true'
-            position:
-              x: 100
-              'y': 100
-            dataType: any
-          - name: 'false'
-            label: 'false'
-            position:
-              x: 100
-              'y': 100
-            dataType: any
-  - id: checkEscalation
-    type: condition
-    name: Check Escalation Keywords
-    enabled: true
-    continueOnError: false
-    timeout: null
-    inputs: >-
-      {"thenSteps":[{"id":"logAutoReply","name":"Log Auto-Reply
-      Candidate","type":"log","config":{"message":"Auto-processing message ${message.sourceId} from
-      ${message.from.username}","level":"info"}}],"elseSteps":[{"id":"logNoGuidelines","name":"Log No
-      Guidelines","type":"log","config":{"message":"No response guidelines configured, skipping auto-reply for
-      ${message.sourceId}","level":"warn"}}],"enabled":true,"continueOnError":false}
-    designer:
-      position:
-        x: 100
-        'y': 1150
-      size:
-        width: 200
-        height: 100
-      ports:
-        inputs:
-          - name: previous
-            label: previous
-            position:
-              x: 100
-              'y': 0
-            dataType: any
-          - name: input
-            label: input
-            position:
-              x: 0
-              'y': 50
-            dataType: any
-        outputs:
-          - name: 'true'
-            label: 'true'
-            position:
-              x: 100
-              'y': 100
-            dataType: any
-          - name: 'false'
-            label: 'false'
-            position:
-              x: 100
-              'y': 100
-            dataType: any
-  - id: logAutoReply
-    type: log
-    name: Log Auto-Reply Candidate
-    enabled: true
-    continueOnError: false
-    timeout: null
-    inputs: >-
-      {"message":"Auto-processing message ${message.sourceId} from
-      ${message.from.username}","level":"info","enabled":true,"continueOnError":false}
-    designer:
-      position:
-        x: 100
-        'y': 1300
-      size:
-        width: 200
-        height: 100
-      ports:
-        inputs:
-          - name: previous
-            label: previous
-            position:
-              x: 100
-              'y': 0
-            dataType: any
-          - name: data
-            label: data
-            position:
-              x: 0
-              'y': 50
-            dataType: any
-        outputs:
-          - name: next
-            label: next
-            position:
-              x: 100
-              'y': 100
-            dataType: any
-  - id: logNoGuidelines
-    type: log
-    name: Log No Guidelines
-    enabled: true
-    continueOnError: false
-    timeout: null
-    inputs: >-
-      {"message":"No response guidelines configured, skipping auto-reply for
-      ${message.sourceId}","level":"warn","enabled":true,"continueOnError":false}
-    designer:
-      position:
-        x: 100
-        'y': 1450
-      size:
-        width: 200
-        height: 100
-      ports:
-        inputs:
-          - name: previous
-            label: previous
-            position:
-              x: 100
-              'y': 0
-            dataType: any
-          - name: data
-            label: data
-            position:
-              x: 0
-              'y': 50
-            dataType: any
-        outputs:
-          - name: next
-            label: next
-            position:
-              x: 100
-              'y': 100
-            dataType: any
-  - id: logForReview
-    type: log
-    name: Log Message for Human Review
-    enabled: true
-    continueOnError: false
-    timeout: null
-    inputs: >-
-      {"message":"Message ${message.sourceId} from ${message.from.username} queued for human review (mode:
-      ${input.processingMode})","level":"info","data":{"messageId":"${message.id}","content":"${message.content}","from":"${message.from.username}","mode":"${input.processingMode}"},"enabled":true,"continueOnError":false}
-    designer:
-      position:
-        x: 100
-        'y': 1300
-      size:
-        width: 200
-        height: 100
-      ports:
-        inputs:
-          - name: previous
-            label: previous
-            position:
-              x: 100
-              'y': 0
-            dataType: any
-          - name: data
-            label: data
-            position:
-              x: 0
-              'y': 50
-            dataType: any
-        outputs:
-          - name: next
-            label: next
-            position:
-              x: 100
-              'y': 100
-            dataType: any
-  - id: markRead
-    type: service_invoke
-    name: Mark Message as Read
-    enabled: true
-    continueOnError: false
-    timeout: null
-    inputs: >-
-      {"service":"socialeyes.MessagingService@1.0.0","method":"markAsRead","params":{"messageId":"${message.id}"},"enabled":true,"continueOnError":true}
-    designer:
-      position:
-        x: 100
-        'y': 1450
-      size:
-        width: 200
-        height: 100
-      ports:
-        inputs:
-          - name: previous
-            label: previous
-            position:
-              x: 100
-              'y': 0
-            dataType: any
-          - name: params
-            label: params
-            position:
-              x: 0
-              'y': 50
-            dataType: any
-          - name: context
-            label: context
-            position:
-              x: 0
-              'y': 70
-            dataType: object
-        outputs:
-          - name: next
-            label: next
-            position:
-              x: 100
-              'y': 100
-            dataType: any
-          - name: result
-            label: result
-            position:
-              x: 200
-              'y': 50
-            dataType: any
-          - name: error
-            label: error
-            position:
-              x: 200
-              'y': 70
-            dataType: error
-  - id: logNoMessages
-    type: log
-    name: Log No New Messages
-    enabled: true
-    continueOnError: false
-    timeout: null
-    inputs: >-
-      {"message":"No new messages found for account
-      ${input.accountId}","level":"info","enabled":true,"continueOnError":false}
-    designer:
-      position:
-        x: 420
-        'y': 760
-      size:
-        width: 200
-        height: 100
-      ports:
-        inputs:
-          - name: previous
-            label: previous
-            position:
-              x: 100
-              'y': 0
-            dataType: any
-          - name: data
-            label: data
-            position:
-              x: 0
-              'y': 50
-            dataType: any
-        outputs:
-          - name: next
-            label: next
-            position:
-              x: 100
-              'y': 100
-            dataType: any
   - id: logComplete
     type: log
     name: Log Workflow Complete
@@ -686,7 +640,7 @@ steps:
     timeout: null
     inputs: >-
       {"message":"DM processing complete for account ${input.accountId}. Synced:
-      ${step.syncMessages.result.newMessages}","level":"info","data":{"accountId":"${input.accountId}","platform":"${input.platform}","mode":"${input.processingMode}"},"enabled":true,"continueOnError":false,"timeout":null,"condition":null,"inputs":null,"outputs":{"processedCount":"${step.syncMessages.result.newMessages}"}}
+      ${steps.syncMessages.result.newMessages}","level":"info","data":{"accountId":"${input.accountId}","platform":"${input.platform}","mode":"${input.processingMode}"},"enabled":true,"continueOnError":false,"timeout":null,"condition":null,"inputs":null,"outputs":{"processedCount":"${steps.syncMessages.result.newMessages}"}}
     designer:
       position:
         x: 100
@@ -829,6 +783,27 @@ metadata:
         sourcePort: logComplete_next_control_output
         targetStepId: __end__
         targetPort: __end___previous_control_input
+        style: null
+        label: null
+      - id: connection_fetchinbox_processmessages
+        sourceStepId: fetchInbox
+        sourcePort: fetchInbox_next_control_output
+        targetStepId: processMessages
+        targetPort: processMessages_previous_control_input
+        style: null
+        label: null
+      - id: connection_routemessage_markread
+        sourceStepId: routeMessage
+        sourcePort: routeMessage_true_control_output
+        targetStepId: markRead
+        targetPort: markRead_previous_control_input
+        style: null
+        label: null
+      - id: connection_loadcontext_routemessage
+        sourceStepId: loadContext
+        sourcePort: loadContext_next_control_output
+        targetStepId: routeMessage
+        targetPort: routeMessage_previous_control_input
         style: null
         label: null
     notes: null
