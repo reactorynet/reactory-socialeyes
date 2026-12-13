@@ -785,5 +785,26 @@ metadata:
         targetPort: __end___previous_control_input
         style: null
         label: null
+      - id: connection_fetchinbox_processmessages
+        sourceStepId: fetchInbox
+        sourcePort: fetchInbox_next_control_output
+        targetStepId: processMessages
+        targetPort: processMessages_previous_control_input
+        style: null
+        label: null
+      - id: connection_routemessage_markread
+        sourceStepId: routeMessage
+        sourcePort: routeMessage_true_control_output
+        targetStepId: markRead
+        targetPort: markRead_previous_control_input
+        style: null
+        label: null
+      - id: connection_loadcontext_routemessage
+        sourceStepId: loadContext
+        sourcePort: loadContext_next_control_output
+        targetStepId: routeMessage
+        targetPort: routeMessage_previous_control_input
+        style: null
+        label: null
     notes: null
     groups: null
