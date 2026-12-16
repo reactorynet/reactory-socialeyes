@@ -7,6 +7,7 @@ import SocialAccounts from './forms/Accounts/SocialAccounts';
 import SocialFeed from './forms/Feed/SocialFeed';
 import SocialMessages from './forms/Messages/SocialMessages';
 import SocialEyesMacros from './ai/macro';
+import env from './env';
 
 const SocialEyesModule: Reactory.Server.IReactoryModule = {
     id: 'reactory-socialeyes',
@@ -18,6 +19,7 @@ const SocialEyesModule: Reactory.Server.IReactoryModule = {
         'core.ReactoryServer@1.0.0',
     ],
     priority: 3,
+    env,
     graphDefinitions: SocialEyesGraphql,
     workflows,
     forms: [SocialAccounts, SocialFeed, SocialMessages],
